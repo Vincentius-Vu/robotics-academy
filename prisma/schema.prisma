@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Module {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  description String
+  icon        String
+  color       String
+  order       Int
+  createdAt   DateTime @default(now())
+
+  lessons  Lesson[]
+  quiz     Quiz?
+}
+
+model Lesson {
+  id       String @id @default(cuid())
+  lessonId String @unique
+  moduleId String
+  title    String
+  minutes  Int
+  order    Int
+  blocks   String // JSON string of ContentBlock[]
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+}
+
+model Quiz {
+  id       String @id @default(cuid())
+  moduleId String @unique
+
+  module    Module     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questions Question[]
+}
+
+model Question {
+  id          String @id @default(cuid())
+  questionId  String @unique
+  quizId      String
+  text        String
+  options     String // JSON string of string[]
+  correctIndex Int
+  explanation String
+  order       Int
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model GlossaryTerm {
+  id         String @id @default(cuid())
+  term       String
+  definition String
+  category   String
+}
+
+model Progress {
+  id         String   @id @default(cuid())
+  learnerId  String   @default("guest")
+  key        String // e.g. "lesson:l-robot-la-gi-1", "quiz:cam-bien", "sim:level-1"
+  kind       String // "lesson" | "quiz" | "sim"
+  moduleSlug String
+  score      Int?
+  completed  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([learnerId, key])
+}
