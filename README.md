@@ -16,7 +16,7 @@ Web-app học tập đơn trang (single-route) giúp người mới bắt đầu
 | --- | --- |
 | Framework | Next.js 16 (App Router), TypeScript 5 |
 | Giao diện | Tailwind CSS 4, shadcn/ui, Lucide Icons |
-| Cơ sở dữ liệu | Prisma ORM + SQLite |
+| Cơ sở dữ liệu | Prisma ORM + SQLite (bootstrap schema tự động khi chạy) |
 | Quản lý trạng thái server | TanStack Query v5 |
 | Kiểm định | ESLint, kiểm thử E2E bằng agent-browser |
 
@@ -34,8 +34,9 @@ src/
   data/content.ts             # Toàn bộ nội dung giảng dạy tiếng Việt (nguồn seed)
   hooks/use-academy.ts        # TanStack Query hooks + helpers trình bày
   lib/
-    db.ts                     # Prisma client singleton
-    seed.ts                   # Seed idempotent
+    db.ts                     # Prisma client singleton (+ DATABASE_URL mặc định /tmp khi zero-config)
+    db-init.ts                # Bootstrap schema SQLite runtime (DDL khớp prisma/schema.prisma)
+    seed.ts                   # Seed idempotent (chạy sau ensureSchema)
     types.ts                  # Kiểu dữ liệu dùng chung (domain + DTO)
 prisma/schema.prisma          # Module, Lesson, Quiz, Question, GlossaryTerm, Progress
 ```
@@ -57,15 +58,16 @@ Dự án được điều phối như một pipeline 7 stage, mỗi stage để 
 | 6 | Lint + chạy dev + kiểm thử E2E agent-browser (home, lesson, quiz, lab success/crash, glossary, progress, mobile, footer) | Orchestrator |
 | 7 | Đồng bộ GitHub: staged commits, feature branch, Pull Request, merge | Orchestrator + GitHub plugin |
 
-## Chạy dự án
+## Chạy dự án (máy cục bộ)
 
 ```bash
-# 1. Tạo file .env chỉ tới SQLite (bắt buộc trước khi db:push)
-echo 'DATABASE_URL="file:./db/custom.db"' > .env
-
-# 2. Cài dependencies và đồng bộ schema Prisma vào SQLite
+# 1. Cài dependencies (Prisma client tự generate qua postinstall)
 bun install
-bun run db:push
+
+# 2. (Tuỳ chọn) Tạo .env trỏ tới SQLite — nếu bỏ qua, app tự dùng file tạm
+#    và tự tạo schema + seed ở request đầu tiên, không cần db:push
+# echo 'DATABASE_URL="file:./db/custom.db"' > .env
+# bun run db:push
 
 # 3. Chạy dev server tại cổng 3000
 bun run dev
@@ -74,7 +76,29 @@ bun run dev
 bun run lint
 ```
 
-Nội dung học được seed tự động (idempotent) ở lần gọi API đầu tiên - không cần bước seed thủ công.
+CSDL được bootstrap schema + seed tự động (idempotent) ở lần gọi API đầu tiên - không cần bước thủ công nào. Xem `lib/db-init.ts` (tạo bảng theo DDL của `prisma/schema.prisma`) và `lib/seed.ts`.
+
+## Chạy trực tiếp trên trình duyệt (deploy - không cần cài đặt gì phía người học)
+
+Repo đã sẵn sàng **zero-config deploy**: không cần đặt biến môi trường, không cần chạy migration — server tự tạo CSDL SQLite và seed nội dung ở request đầu tiên (`DATABASE_URL` mặc định `file:/tmp/robolab.db` khi không có `.env`).
+
+### Vercel (khuyến nghị - free, ~2 phút)
+
+1. Truy cập [vercel.com/new](https://vercel.com/new) và đăng nhập bằng GitHub.
+2. Chọn repo `Vincentius-Vu/robotics-academy` → **Import**.
+3. Framework tự nhận **Next.js**; giữ nguyên mọi thiết lập (không cần env var) → **Deploy**.
+4. Nhận URL công khai dạng `robotics-academy.vercel.app` — chia sẻ link cho người học, mở trình duyệt là học được.
+5. Mỗi lần push lên `main`, Vercel tự deploy lại.
+
+### Render / Railway (giữ server dài hạn)
+
+- **Render**: New → Web Service → connect repo `robotics-academy`; Build `bun install && bun run build`; Start `bun run start`. Không cần env var.
+- **Railway**: New Project → Deploy from GitHub repo; dùng preset Bun/Node, scripts mặc định.
+
+### Lưu ý về dữ liệu khi deploy serverless (Vercel)
+
+- Hệ thống file của AWS Lambda là tạm thời: khi instance lạnh đi ngủ, tiến độ học (learner `guest`) sẽ reset về 0 và CSDL tự bootstrap lại - ổn cho demo/giáo dục vì nội dung luôn đầy đủ.
+- Muốn tiến độ bền vững: đặt `DATABASE_URL` trỏ tới một CSDL dùng chung (Turso/libSQL, Neon Postgres...) thay SQLite tạm — chỉ cần đổi `provider` trong `prisma/schema.prisma` cho phù hợp.
 
 ## API
 

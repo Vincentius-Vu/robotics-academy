@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { ensureSchema } from "@/lib/db-init";
 import { academyContent } from "@/data/content";
 
 let seedPromise: Promise<void> | null = null;
@@ -19,6 +20,10 @@ export function ensureSeed(): Promise<void> {
 }
 
 async function doSeed(): Promise<void> {
+  // Bootstrap schema trước (tạo bảng nếu CSDL trống) — cho phép deploy
+  // zero-config mà không cần chạy `prisma db push` trên host.
+  await ensureSchema();
+
   const moduleCount = await db.module.count();
 
   if (moduleCount === 0) {
