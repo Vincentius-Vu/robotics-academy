@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCircle2, FlaskConical, Lock, Medal, FileQuestion, Trophy } from "lucide-react";
+import { BookOpen, CheckCircle2, FlaskConical, GraduationCap, Lock, Medal, FileQuestion, Trophy } from "lucide-react";
 import type { ApiContent, ProgressRecord } from "@/lib/types";
 import type { GoFn } from "./academy-app";
 import { Button } from "@/components/ui/button";
@@ -15,15 +15,22 @@ interface ProgressViewProps {
   go: GoFn;
 }
 
-type BadgeKind = "check" | "book" | "quiz" | "medal" | "flask" | "trophy";
+type BadgeKind = "check" | "book" | "quiz" | "medal" | "flask" | "trophy" | "grad";
 
 const BADGE_DEFS: { id: string; kind: BadgeKind; title: string; desc: string }[] = [
   { id: "first-lesson", kind: "check", title: "Khởi hành", desc: "Hoàn thành bài học đầu tiên" },
+  { id: "lesson-8", kind: "book", title: "Bứt phá", desc: "Hoàn thành 8 bài học" },
+  { id: "lesson-24", kind: "book", title: "Học viên chăm chỉ", desc: "Hoàn thành 24 bài học" },
   { id: "all-lessons", kind: "book", title: "Nhà thám hiểm robot", desc: "Hoàn thành tất cả bài học" },
   { id: "quiz-3", kind: "quiz", title: "Bộ não robot", desc: "Đậu 3 bài kiểm tra mô-đun" },
+  { id: "power-quiz", kind: "medal", title: "Thợ năng lượng", desc: "Đậu bài kiểm tra mô-đun Nguồn điện và năng lượng" },
+  { id: "vision-quiz", kind: "medal", title: "Kỹ sư thị giác", desc: "Đậu bài kiểm tra mô-đun Thị giác máy cho robot" },
   { id: "quiz-all", kind: "medal", title: "Bậc thầy kiểm tra", desc: "Đậu tất cả các bài kiểm tra" },
   { id: "sim-1", kind: "flask", title: "Phi công mô phỏng", desc: "Hoàn thành 1 cấp độ phòng lab" },
+  { id: "sim-8", kind: "flask", title: "Phi công trưởng", desc: "Hoàn thành 8 cấp độ phòng lab" },
+  { id: "sim-perfect", kind: "flask", title: "Mắt đại bàng", desc: "Giải 1 cấp độ lab đúng số lệnh tối ưu (3 sao)" },
   { id: "sim-all", kind: "trophy", title: "Kỹ sư điều khiển", desc: "Hoàn thành tất cả cấp độ phòng lab" },
+  { id: "graduate", kind: "grad", title: "Tốt nghiệp RoboLab", desc: "Hoàn thành mọi bài học và đậu mọi bài kiểm tra" },
 ];
 
 function BadgeGlyph({ kind }: { kind: BadgeKind }) {
@@ -40,6 +47,8 @@ function BadgeGlyph({ kind }: { kind: BadgeKind }) {
       return <FlaskConical className="h-5 w-5" aria-hidden />;
     case "trophy":
       return <Trophy className="h-5 w-5" aria-hidden />;
+    case "grad":
+      return <GraduationCap className="h-5 w-5" aria-hidden />;
     default:
       return null;
   }
@@ -65,11 +74,18 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
 
   const badgeUnlocked: Record<string, boolean> = {
     "first-lesson": lessonsDone >= 1,
+    "lesson-8": lessonsDone >= 8,
+    "lesson-24": lessonsDone >= 24,
     "all-lessons": lessonTotal > 0 && lessonsDone === lessonTotal,
     "quiz-3": quizPassed >= 3,
+    "power-quiz": records.some((r) => r.kind === "quiz" && r.moduleSlug === "nguon-nang-luong" && r.completed),
+    "vision-quiz": records.some((r) => r.kind === "quiz" && r.moduleSlug === "thi-giac-may" && r.completed),
     "quiz-all": quizTotal > 0 && quizPassed === quizTotal,
     "sim-1": simDone >= 1,
+    "sim-8": simDone >= 8,
+    "sim-perfect": records.some((r) => r.kind === "sim" && r.completed && r.score === 100),
     "sim-all": simTotal > 0 && simDone === simTotal,
+    "graduate": lessonTotal > 0 && quizTotal > 0 && lessonsDone === lessonTotal && quizPassed === quizTotal,
   };
 
   const badges = BADGE_DEFS.map((b) => ({ ...b, unlocked: badgeUnlocked[b.id] ?? false }));

@@ -113,6 +113,48 @@ export const moduleColorMap: Record<string, ModuleColorStyle> = {
     bar: "bg-teal-500",
     chip: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
   },
+  orange: {
+    iconBg: "bg-orange-100 dark:bg-orange-950",
+    iconFg: "text-orange-700 dark:text-orange-300",
+    bar: "bg-orange-500",
+    chip: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
+  },
+  fuchsia: {
+    iconBg: "bg-fuchsia-100 dark:bg-fuchsia-950",
+    iconFg: "text-fuchsia-700 dark:text-fuchsia-300",
+    bar: "bg-fuchsia-500",
+    chip: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+  },
+  lime: {
+    iconBg: "bg-lime-100 dark:bg-lime-950",
+    iconFg: "text-lime-700 dark:text-lime-300",
+    bar: "bg-lime-500",
+    chip: "bg-lime-100 text-lime-800 dark:bg-lime-950 dark:text-lime-300",
+  },
+  yellow: {
+    iconBg: "bg-yellow-100 dark:bg-yellow-950",
+    iconFg: "text-yellow-700 dark:text-yellow-300",
+    bar: "bg-yellow-500",
+    chip: "bg-yellow-100 text-yellow-800 dark:bg-yellow-950 dark:text-yellow-300",
+  },
+  green: {
+    iconBg: "bg-green-100 dark:bg-green-950",
+    iconFg: "text-green-700 dark:text-green-300",
+    bar: "bg-green-500",
+    chip: "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300",
+  },
+  red: {
+    iconBg: "bg-red-100 dark:bg-red-950",
+    iconFg: "text-red-700 dark:text-red-300",
+    bar: "bg-red-500",
+    chip: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300",
+  },
+  pink: {
+    iconBg: "bg-pink-100 dark:bg-pink-950",
+    iconFg: "text-pink-700 dark:text-pink-300",
+    bar: "bg-pink-500",
+    chip: "bg-pink-100 text-pink-800 dark:bg-pink-950 dark:text-pink-300",
+  },
 };
 
 export function getModuleColor(color: string): ModuleColorStyle {
