@@ -26,9 +26,33 @@ export interface QuizQuestionData {
   explanation: string;
 }
 
-export type ModuleIcon = "bot" | "sensor" | "motor" | "code" | "compass";
+export type ModuleIcon =
+  | "bot"
+  | "sensor"
+  | "motor"
+  | "code"
+  | "compass"
+  | "battery"
+  | "factory"
+  | "wrench"
+  | "arm"
+  | "eye"
+  | "brain"
+  | "radio";
 
-export type ModuleColor = "emerald" | "amber" | "rose" | "violet" | "teal";
+export type ModuleColor =
+  | "emerald"
+  | "amber"
+  | "rose"
+  | "violet"
+  | "teal"
+  | "orange"
+  | "fuchsia"
+  | "lime"
+  | "yellow"
+  | "green"
+  | "red"
+  | "pink";
 
 export interface ModuleData {
   slug: string;
@@ -58,6 +82,13 @@ export interface SimLevelData {
   goalCell: { x: number; y: number };
   walls: { x: number; y: number }[];
   maxCommands: number;
+  /**
+   * Optional cells the robot must step on before (or while) reaching the goal.
+   * Success requires: all pickups collected AND robot on goalCell.
+   */
+  pickups?: { x: number; y: number }[];
+  /** Optimal command count (from state-space BFS). Used for star rating. */
+  parSteps?: number;
 }
 
 export interface AcademyContent {
