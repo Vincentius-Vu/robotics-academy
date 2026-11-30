@@ -4,11 +4,11 @@ Web-app học tập đơn trang (single-route) giúp người mới bắt đầu
 
 ## Tính năng
 
-- **5 mô-đun - 10 bài học**: Robot là gì, Cảm biến, Cơ cấu chấp hành và động cơ, Logic điều khiển, Định vị và né vật cản. Nội dung viết bằng tiếng Việt dễ hiểu, kèm bảng so sánh và ví dụ đời thường.
-- **Bài kiểm tra chấm điểm phía server**: 15 câu hỏi trắc nghiệm, phản hồi từng câu kèm giải thích; đạt từ 2/3 câu trở lên mới tính hoàn thành.
-- **Phòng lab mô phỏng robot**: 5 cấp độ lưới có vật cản. Người học "lập trình" robot bằng chuỗi lệnh (Tiến, Quay trái, Quay phải), xem robot thực hiện từng bước với animation, phát hiện va chạm, lưu tiến độ khi tới đích.
-- **Từ điển thuật ngữ**: 18 thuật ngữ phân theo chủ đề, có tìm kiếm và lọc.
-- **Theo dõi tiến độ**: tổng hợp bài học / kiểm tra / cấp độ lab, điểm trung bình và 6 huân chương thành tựu.
+- **12 mô-đun - 36 bài học**: Robot là gì, Cảm biến, Cơ cấu chấp hành và động cơ, Logic điều khiển, Định vị và né vật cản, Nguồn điện và năng lượng, Robot trong công nghiệp và tương lai, Đồ án: Thiết kế robot đầu tiên, Tay robot và động học, Thị giác máy cho robot, AI và học máy cho robot, Giao tiếp và điều khiển từ xa. Nội dung viết bằng tiếng Việt dễ hiểu, kèm bảng so sánh và ví dụ đời thường.
+- **Bài kiểm tra chấm điểm phía server**: 40 câu hỏi trắc nghiệm (3-4 câu/mô-đun), phản hồi từng câu kèm giải thích; đạt từ 2/3 số câu trở lên mới tính hoàn thành.
+- **Phòng lab mô phỏng robot**: 14 cấp độ lưới từ 4×4 tới 9×9 có vật cản và **vật phẩm cần thu thập** (từ cấp 6). Người học "lập trình" robot bằng chuỗi lệnh (Tiến, Quay trái, Quay phải), xem robot thực hiện từng bước với animation, phát hiện va chạm, xếp hạng 1-3 sao theo số lệnh dùng (so với số lệnh tối ưu tính bằng BFS), lưu tiến độ khi tới đích.
+- **Từ điển thuật ngữ**: 52 thuật ngữ phân theo chủ đề, có tìm kiếm và lọc.
+- **Theo dõi tiến độ**: tổng hợp bài học / kiểm tra / cấp độ lab, điểm trung bình và 13 huân chương thành tựu.
 
 ## Stack công nghệ
 
