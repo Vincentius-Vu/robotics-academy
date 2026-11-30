@@ -5,6 +5,15 @@ import { academyContent } from "@/data/content";
 let seedPromise: Promise<void> | null = null;
 
 /**
+ * Lesson id that only exists in the latest curriculum revision.
+ * If the DB has modules but this id is missing, the stored curriculum
+ * is outdated -> wipe curriculum tables (Progress is preserved) and reseed.
+ */
+const CURRICULUM_SENTINEL_LESSON = "l-giao-tiep-3";
+/** Glossary term that only exists in the latest revision. Same idea. */
+const GLOSSARY_SENTINEL_TERM = "Mạng neuron nhân tạo";
+
+/**
  * Idempotent seed of the curriculum into the database.
  * Safe to call on every API request; actual seeding runs once per process
  * (and is guarded by row counts, so a restart never duplicates data).
@@ -26,7 +35,21 @@ async function doSeed(): Promise<void> {
 
   const moduleCount = await db.module.count();
 
-  if (moduleCount === 0) {
+  // Content-version gate: curriculum cũ (chưa có bài học mới nhất) -> dựng lại.
+  if (moduleCount > 0) {
+    const sentinel = await db.lesson.findUnique({
+      where: { lessonId: CURRICULUM_SENTINEL_LESSON },
+      select: { id: true },
+    });
+    if (!sentinel) {
+      await db.question.deleteMany();
+      await db.quiz.deleteMany();
+      await db.lesson.deleteMany();
+      await db.module.deleteMany();
+    }
+  }
+
+  if (await db.module.count() === 0) {
     for (const m of academyContent.modules) {
       await db.module.create({
         data: {
@@ -65,7 +88,16 @@ async function doSeed(): Promise<void> {
   }
 
   const glossaryCount = await db.glossaryTerm.count();
-  if (glossaryCount === 0) {
+  if (glossaryCount > 0) {
+    const glossarySentinel = await db.glossaryTerm.findFirst({
+      where: { term: GLOSSARY_SENTINEL_TERM },
+      select: { id: true },
+    });
+    if (!glossarySentinel) {
+      await db.glossaryTerm.deleteMany();
+    }
+  }
+  if (await db.glossaryTerm.count() === 0) {
     await db.glossaryTerm.createMany({ data: academyContent.glossary });
   }
 }
