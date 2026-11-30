@@ -8,13 +8,79 @@ export type ContentBlock =
   | { type: "list"; items: string[] }
   | { type: "tip"; text: string }
   | { type: "example"; title: string; text: string }
-  | { type: "table"; headers: string[]; rows: string[][] };
+  | { type: "table"; headers: string[]; rows: string[][] }
+  // ---------- Blocks tương tác (mở rộng 2025 — bài học khám phá 9 pha) ----------
+  | {
+      /** Pha DỰ ĐOÁN: sinh viên cam kết lựa chọn trước khi biết đúng/sai. */
+      type: "predict";
+      id: string;
+      prompt: string;
+      options: PredictionOptionData[];
+      /** Câu giải thích tổng kết, chỉ hiện sau khi đã chọn. */
+      reveal: string;
+    }
+  | {
+      /** Pha THÍ NGHIỆM: widget mô phỏng tương tác kèm nhiệm vụ. */
+      type: "experiment";
+      id: string;
+      /** Widget đã đăng ký trong widget registry của lesson-view. */
+      widget: "arm2r-fk" | "arm2r-ik" | "joint-trajectory";
+      /** Tham số khởi tạo cho widget (ép kiểu an toàn phía client). */
+      params?: Record<string, number>;
+      /** Các nhiệm vụ sinh viên phải làm với widget. */
+      tasks: string[];
+    }
+  | {
+      /** Pha TRIỂN KHAI: điền chỗ trống trong khung code (code-to-physics). */
+      type: "code";
+      id: string;
+      language: "ts";
+      /** Khung code có chỗ trống đánh dấu bằng ____ (4 gạch dưới). */
+      template: string;
+      /** Đáp án từng chỗ trống theo thứ tự xuất hiện trong template. */
+      blanks: { answer: string; hint: string }[];
+      /** Giải thích hiện ra sau khi điền đúng toàn bộ. */
+      explanation: string;
+    }
+  | {
+      /** Pha KIỂM CHỨNG: bảng đối chiếu giá trị tính tay vs mô phỏng. */
+      type: "validate";
+      id: string;
+      caption: string;
+      /** Mỗi dòng: nhãn cấu hình, giá trị giải tích, giá trị mô phỏng. */
+      rows: { label: string; analytical: string; simulated: string }[];
+    }
+  | {
+      /** Pha SUY NGẪM: câu hỏi mở, có câu trả lời mẫu để tự đối chiếu sau. */
+      type: "reflect";
+      id: string;
+      prompts: string[];
+      /** Câu trả lời mẫu — chỉ mở sau khi sinh viên đã viết suy nghĩ của mình. */
+      exemplar: string;
+    };
+
+export interface PredictionOptionData {
+  text: string;
+  /** correct: đúng; plausible: nghe hợp lý nhưng sai; wrong: sai rõ ràng. */
+  verdict: "correct" | "plausible" | "wrong";
+  /** Phản hồi riêng cho lựa chọn này, hiện sau khi sinh viên cam kết. */
+  feedback: string;
+}
+
+/** Widget mô phỏng đã đăng ký cho block "experiment". */
+export type ExperimentWidget = "arm2r-fk" | "arm2r-ik" | "joint-trajectory";
 
 export interface LessonData {
   /** Stable id, e.g. "l-robot-la-gi-1" */
   id: string;
   title: string;
   minutes: number;
+  /**
+   * Mẫu trình bày: "classic" (mặc định — render dàn xếp như cũ) hoặc
+   * "discovery-9" (bài học khám phá 9 pha, có phase rail dẫn dắt).
+   * Thiếu trường này coi như "classic" — bài cũ không hỏng.
+   */
+  template?: "classic" | "discovery-9";
   blocks: ContentBlock[];
 }
 
@@ -136,7 +202,12 @@ export interface GradeResult {
   explanation: string;
 }
 
-export type ProgressKind = "lesson" | "quiz" | "sim";
+export type ProgressKind =
+  | "lesson"
+  | "quiz"
+  | "sim"
+  /** Bài học khám phá: mỗi lần sinh viên cam kết một dự đoán (block predict). */
+  | "predict";
 
 export interface ProgressRecord {
   key: string;
