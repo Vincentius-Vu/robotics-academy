@@ -7,9 +7,11 @@ export const dynamic = "force-dynamic";
 
 const LEARNER_ID = "guest";
 
+// kind "predict": sinh viên đã cam kết một lựa chọn trong block predict.
+// score phản ánh mức đúng: 100 = đúng, 50 = nghe hợp lý nhưng chưa đúng, 0 = sai.
 const progressSchema = z.object({
   key: z.string().min(1).max(150),
-  kind: z.enum(["lesson", "quiz", "sim"]),
+  kind: z.enum(["lesson", "quiz", "sim", "predict"]),
   moduleSlug: z.string().min(1).max(150),
   score: z.number().int().min(0).max(100).nullable().optional(),
   completed: z.boolean().optional(),
@@ -34,7 +36,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error("[api/progress] GET failed:", error);
-    return NextResponse.json({ error: "Khong tai duoc tien do hoc tap." }, { status: 500 });
+    return NextResponse.json({ error: "Không tải được tiến độ học tập." }, { status: 500 });
   }
 }
 
@@ -43,7 +45,7 @@ export async function POST(req: Request) {
     await ensureSeed();
     const parsed = progressSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: "Du lieu gui len khong hop le." }, { status: 400 });
+      return NextResponse.json({ error: "Dữ liệu gửi lên không hợp lệ." }, { status: 400 });
     }
     const { key, kind, moduleSlug, score, completed } = parsed.data;
 
@@ -77,6 +79,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("[api/progress] POST failed:", error);
-    return NextResponse.json({ error: "Khong luu duoc tien do, vui long thu lai." }, { status: 500 });
+    return NextResponse.json({ error: "Không lưu được tiến độ, vui lòng thử lại." }, { status: 500 });
   }
 }

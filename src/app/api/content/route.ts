@@ -48,6 +48,6 @@ export async function GET() {
     return NextResponse.json(payload);
   } catch (error) {
     console.error("[api/content] GET failed:", error);
-    return NextResponse.json({ error: "Khong tai duoc noi dung khoa hoc." }, { status: 500 });
+    return NextResponse.json({ error: "Không tải được nội dung khoá học." }, { status: 500 });
   }
 }
