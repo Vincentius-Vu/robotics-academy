@@ -11,6 +11,9 @@ import { modulesAiGiaoTiep } from "./expand-modules-11-12";
 import { extraLessonsBySlug } from "./expand-extra-lessons";
 import { glossaryAdditions } from "./expand-glossary";
 import { extraSimLevels } from "./expand-sim-levels";
+import { lesson2RFK } from "./lesson-2r-fk";
+import { lesson2RIK } from "./lesson-2r-ik";
+import { lessonTrajJoint } from "./lesson-traj-khop";
 
 export const academyContent: AcademyContent = {
   modules: [
@@ -451,3 +454,13 @@ for (const m of academyContent.modules) {
 }
 academyContent.glossary.push(...glossaryAdditions);
 academyContent.simLevels.push(...extraSimLevels);
+
+// ==== Bài học tương tác 2025: chùm discovery-9 gắn vào module 9 ====
+// FK (Sprint 1) -> IK (Sprint 3) -> Quỹ đạo khớp (Sprint 3): cùng một tay
+// robot 2 khớp, ba câu hỏi được lật nối tiếp theo lời kết từng bài trước.
+const moduleTayRobot = academyContent.modules.find((m) => m.slug === "tay-robot-va-dong-hoc");
+if (moduleTayRobot) {
+  moduleTayRobot.lessons.push(lesson2RFK);
+  moduleTayRobot.lessons.push(lesson2RIK);
+  moduleTayRobot.lessons.push(lessonTrajJoint);
+}

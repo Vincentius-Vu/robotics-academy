@@ -9,7 +9,7 @@ let seedPromise: Promise<void> | null = null;
  * If the DB has modules but this id is missing, the stored curriculum
  * is outdated -> wipe curriculum tables (Progress is preserved) and reseed.
  */
-const CURRICULUM_SENTINEL_LESSON = "l-giao-tiep-3";
+const CURRICULUM_SENTINEL_LESSON = "l-traj-khop";
 /** Glossary term that only exists in the latest revision. Same idea. */
 const GLOSSARY_SENTINEL_TERM = "Mạng neuron nhân tạo";
 
