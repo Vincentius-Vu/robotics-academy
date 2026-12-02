@@ -4,11 +4,14 @@ Web-app học tập đơn trang (single-route) giúp người mới bắt đầu
 
 ## Tính năng
 
-- **12 mô-đun - 36 bài học**: Robot là gì, Cảm biến, Cơ cấu chấp hành và động cơ, Logic điều khiển, Định vị và né vật cản, Nguồn điện và năng lượng, Robot trong công nghiệp và tương lai, Đồ án: Thiết kế robot đầu tiên, Tay robot và động học, Thị giác máy cho robot, AI và học máy cho robot, Giao tiếp và điều khiển từ xa. Nội dung viết bằng tiếng Việt dễ hiểu, kèm bảng so sánh và ví dụ đời thường.
+- **12 mô-đun - 39 bài học**: Robot là gì, Cảm biến, Cơ cấu chấp hành và động cơ, Logic điều khiển, Định vị và né vật cản, Nguồn điện và năng lượng, Robot trong công nghiệp và tương lai, Đồ án: Thiết kế robot đầu tiên, Tay robot và động học, Thị giác máy cho robot, AI và học máy cho robot, Giao tiếp và điều khiển từ xa. Nội dung viết bằng tiếng Việt dễ hiểu, kèm bảng so sánh và ví dụ đời thường.
+- **3 bài học khám phá 9 pha (discovery-9)** trong mô-đun "Tay robot và động học": Động học thuận 2R, Động học ngược 2R, Quỹ đạo khớp đa thức bậc 3. Cấu trúc Thử thách → Quan sát → Dự đoán → Khám phá → Chính thức hoá → Thí nghiệm → Triển khai → Kiểm chứng → Suy ngẫm: người học phải **cam kết dự đoán trước khi thấy đáp án**, thí nghiệm với thanh trượt tham số kèm bảng biến trung gian (mô phỏng giải thích được), điền chỗ trống code (code-to-physics), bảng đối chiếu tính tay vs mô phỏng, và câu suy ngẫm mở.
+- **Trợ giảng AI kiểu Socrates**: `/api/tutor` hỏi dẫn dắt thay vì giải ngay — gợi ý 3 mức tăng dần, chỉ giải thích đầy đủ sau khi người học đã cam kết dự đoán hoặc trả lời sai đủ 2 lần; dùng LLM phía server (z-ai-web-dev-sdk).
+- **Engine động học thuần TypeScript** (`src/lib/sim/`): FK 2R, IK 2R nghiệm giải tích và quỹ đạo đa thức bậc 3 — tách bạch toán học khỏi lớp hiển thị, 39 ca kiểm thử đối chiếu giải tích (sai số < 1e-9) chạy độc lập bằng Bun.
 - **Bài kiểm tra chấm điểm phía server**: 40 câu hỏi trắc nghiệm (3-4 câu/mô-đun), phản hồi từng câu kèm giải thích; đạt từ 2/3 số câu trở lên mới tính hoàn thành.
 - **Phòng lab mô phỏng robot**: 14 cấp độ lưới từ 4×4 tới 9×9 có vật cản và **vật phẩm cần thu thập** (từ cấp 6). Người học "lập trình" robot bằng chuỗi lệnh (Tiến, Quay trái, Quay phải), xem robot thực hiện từng bước với animation, phát hiện va chạm, xếp hạng 1-3 sao theo số lệnh dùng (so với số lệnh tối ưu tính bằng BFS), lưu tiến độ khi tới đích.
 - **Từ điển thuật ngữ**: 52 thuật ngữ phân theo chủ đề, có tìm kiếm và lọc.
-- **Theo dõi tiến độ**: tổng hợp bài học / kiểm tra / cấp độ lab, điểm trung bình và 13 huân chương thành tựu.
+- **Theo dõi tiến độ**: tổng hợp bài học / kiểm tra / cấp độ lab / dự đoán trong bài khám phá, điểm trung bình và 14 huân chương thành tựu.
 
 ## Stack công nghệ
 
@@ -29,19 +32,21 @@ src/
     api/
       content/route.ts        # GET  - nội dung khoá học (tự seed lần đầu)
       quiz/grade/route.ts     # POST - chấm điểm + lưu tiến độ
-      progress/route.ts       # GET/POST - tiến độ học viên
-  components/academy/         # 11 component UI (view + simulator + module card/icon)
-  data/content.ts             # Toàn bộ nội dung giảng dạy tiếng Việt (nguồn seed)
+      progress/route.ts       # GET/POST - tiến độ học viên (lesson/quiz/sim/predict)
+      tutor/route.ts          # POST - trợ giảng Socrates (z-ai-web-dev-sdk, chỉ server)
+  components/academy/         # 14 component UI (view + simulator + 3 widget mô phỏng)
+  data/content.ts             # Lắp ráp 12 mô-đun (gồm 3 bài discovery-9 của module 9)
   hooks/use-academy.ts        # TanStack Query hooks + helpers trình bày
   lib/
+    sim/                       # Engine toán thuần TS: kinematics2r, ik2r, trajectory (+ 3 file test đối chiếu giải tích)
     db.ts                     # Prisma client singleton (+ DATABASE_URL mặc định /tmp khi zero-config)
     db-init.ts                # Bootstrap schema SQLite runtime (DDL khớp prisma/schema.prisma)
     seed.ts                   # Seed idempotent (chạy sau ensureSchema)
-    types.ts                  # Kiểu dữ liệu dùng chung (domain + DTO)
+    types.ts                  # Kiểu dữ liệu dùng chung (domain + DTO + 5 block tương tác)
 prisma/schema.prisma          # Module, Lesson, Quiz, Question, GlossaryTerm, Progress
 ```
 
-Mô hình dữ liệu: `Module 1-n Lesson`, `Module 1-1 Quiz 1-n Question`, `GlossaryTerm`, `Progress` (unique theo `learnerId + key`, dạng `lesson:<id>` / `quiz:<slug>` / `sim:<levelId>`).
+Mô hình dữ liệu: `Module 1-n Lesson`, `Module 1-1 Quiz 1-n Question`, `GlossaryTerm`, `Progress` (unique theo `learnerId + key`, dạng `lesson:<id>` / `quiz:<slug>` / `sim:<levelId>` / `predict:<lessonId>:<blockId>`).
 
 ## Pipeline xây dựng đa agent
 
@@ -107,7 +112,8 @@ Repo đã sẵn sàng **zero-config deploy**: không cần đặt biến môi tr
 | GET | `/api/content` | Trả về mô-đun, bài học, câu hỏi (không kèm đáp án), thuật ngữ, cấp độ lab |
 | POST | `/api/quiz/grade` | Nhận đáp án, chấm điểm, trả kết quả + giải thích, lưu tiến độ |
 | GET | `/api/progress` | Danh sách bản ghi tiến độ học viên |
-| POST | `/api/progress` | Cập nhật/tạo tiến độ (bài học hoàn thành, kiểm tra, cấp độ lab) |
+| POST | `/api/progress` | Cập nhật/tạo tiến độ (bài học hoàn thành, kiểm tra, cấp độ lab, dự đoán trong bài khám phá) |
+| POST | `/api/tutor` | Trợ giảng Socrates: hỏi dẫn dắt theo pha bài học, gợi ý 3 mức, không lộ đáp án trước khi người học cam kết |
 
 ## Giấy phép
 
