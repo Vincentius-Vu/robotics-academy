@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCircle2, FlaskConical, GraduationCap, Lock, Medal, FileQuestion, Trophy } from "lucide-react";
+import { BookOpen, CheckCircle2, FlaskConical, GraduationCap, Lock, Medal, FileQuestion, Sparkles, Trophy } from "lucide-react";
 import type { ApiContent, ProgressRecord } from "@/lib/types";
 import type { GoFn } from "./academy-app";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ interface ProgressViewProps {
   go: GoFn;
 }
 
-type BadgeKind = "check" | "book" | "quiz" | "medal" | "flask" | "trophy" | "grad";
+type BadgeKind = "check" | "book" | "quiz" | "medal" | "flask" | "trophy" | "grad" | "sparkles";
 
 const BADGE_DEFS: { id: string; kind: BadgeKind; title: string; desc: string }[] = [
   { id: "first-lesson", kind: "check", title: "Khởi hành", desc: "Hoàn thành bài học đầu tiên" },
@@ -30,6 +30,7 @@ const BADGE_DEFS: { id: string; kind: BadgeKind; title: string; desc: string }[]
   { id: "sim-8", kind: "flask", title: "Phi công trưởng", desc: "Hoàn thành 8 cấp độ phòng lab" },
   { id: "sim-perfect", kind: "flask", title: "Mắt đại bàng", desc: "Giải 1 cấp độ lab đúng số lệnh tối ưu (3 sao)" },
   { id: "sim-all", kind: "trophy", title: "Kỹ sư điều khiển", desc: "Hoàn thành tất cả cấp độ phòng lab" },
+  { id: "predict-all", kind: "sparkles", title: "Trổ tài dự đoán", desc: "Dự đoán đúng mọi câu hỏi dự đoán trong bài học khám phá" },
   { id: "graduate", kind: "grad", title: "Tốt nghiệp RoboLab", desc: "Hoàn thành mọi bài học và đậu mọi bài kiểm tra" },
 ];
 
@@ -49,6 +50,8 @@ function BadgeGlyph({ kind }: { kind: BadgeKind }) {
       return <Trophy className="h-5 w-5" aria-hidden />;
     case "grad":
       return <GraduationCap className="h-5 w-5" aria-hidden />;
+    case "sparkles":
+      return <Sparkles className="h-5 w-5" aria-hidden />;
     default:
       return null;
   }
@@ -65,6 +68,15 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
   const simDone = records.filter((r) => r.kind === "sim" && r.completed).length;
   const doneTotal = lessonsDone + quizPassed + simDone;
   const overall = grandTotal > 0 ? Math.round((doneTotal / grandTotal) * 100) : 0;
+
+  // Dự đoán trong bài học khám phá: tổng số câu predict trong nội dung
+  // (hiện có ở bài discovery-9) so với số câu sinh viên đã cam kết và đúng.
+  const predictTotal = content.modules.reduce(
+    (sum, m) => sum + m.lessons.reduce((s, l) => s + l.blocks.filter((b) => b.type === "predict").length, 0),
+    0
+  );
+  const predictCommitted = records.filter((r) => r.kind === "predict" && r.completed).length;
+  const predictCorrect = records.filter((r) => r.kind === "predict" && r.completed && r.score === 100).length;
 
   const quizScores = records.filter((r) => r.kind === "quiz" && r.score !== null);
   const avgScore =
@@ -85,6 +97,7 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
     "sim-8": simDone >= 8,
     "sim-perfect": records.some((r) => r.kind === "sim" && r.completed && r.score === 100),
     "sim-all": simTotal > 0 && simDone === simTotal,
+    "predict-all": predictTotal > 0 && predictCorrect === predictTotal,
     "graduate": lessonTotal > 0 && quizTotal > 0 && lessonsDone === lessonTotal && quizPassed === quizTotal,
   };
 
@@ -106,11 +119,14 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
           <CardDescription>
             Hoàn thành {doneTotal}/{grandTotal} hạng mục - gồm bài học, bài kiểm tra và cấp độ lab.
             {avgScore !== null && ` Điểm kiểm tra trung bình: ${avgScore}%.`}
+            {predictTotal > 0 &&
+              predictCommitted > 0 &&
+              ` Bạn đã cam kết ${predictCommitted}/${predictTotal} dự đoán, đúng ${predictCorrect}.`}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <Progress value={overall} className="h-3" aria-label={`Tiến độ tổng thể: ${overall}%`} />
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-2 gap-3 text-center sm:grid-cols-4">
             <div className="rounded-xl bg-muted/60 p-3">
               <p className="text-2xl font-bold">
                 {lessonsDone}
@@ -132,6 +148,15 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
               </p>
               <p className="mt-1 text-xs text-muted-foreground">Cấp độ lab</p>
             </div>
+            {predictTotal > 0 && (
+              <div className="rounded-xl bg-muted/60 p-3">
+                <p className="text-2xl font-bold">
+                  {predictCorrect}
+                  <span className="text-sm font-normal text-muted-foreground">/{predictTotal}</span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">Dự đoán đúng</p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -145,6 +170,13 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
           {content.modules.map((m) => {
             const stats = getModuleStats(records, m.slug, m.lessons.length);
             const percent = stats.lessonTotal > 0 ? Math.round((stats.lessonsDone / stats.lessonTotal) * 100) : 0;
+            const predTotal = m.lessons.reduce(
+              (s, l) => s + l.blocks.filter((b) => b.type === "predict").length,
+              0
+            );
+            const predOk = records.filter(
+              (r) => r.kind === "predict" && r.moduleSlug === m.slug && r.completed && r.score === 100
+            ).length;
             return (
               <div key={m.slug} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2 text-sm">
@@ -152,6 +184,7 @@ export function ProgressView({ content, records, go }: ProgressViewProps) {
                   <span className="text-muted-foreground">
                     {stats.lessonsDone}/{stats.lessonTotal} bài
                     {stats.quizScore !== null && (stats.quizCompleted ? ` - kiểm tra: ${stats.quizScore}%` : " - kiểm tra: chưa đậu")}
+                    {predTotal > 0 && ` - dự đoán đúng: ${predOk}/${predTotal}`}
                   </span>
                 </div>
                 <Progress value={percent} className="h-2" aria-label={`Tiến độ ${m.title}: ${percent}%`} />
