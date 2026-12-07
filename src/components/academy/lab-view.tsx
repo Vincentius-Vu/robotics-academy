@@ -25,15 +25,28 @@ export function LabView({ content, records }: LabViewProps) {
     .filter((r) => r.kind === "sim" && r.completed)
     .map((r) => r.key.replace(/^sim:/, ""));
 
-  const handleLevelComplete = (levelId: string) => {
-    if (completedLevelIds.includes(levelId)) return;
+  // Any level shipping pickups (gem cells) turns on the collecting wording.
+  const hasPickupLevels = content.simLevels.some((lv) => (lv.pickups?.length ?? 0) > 0);
+
+  const handleLevelComplete = (levelId: string, stars: number) => {
+    // Star rating maps to a saved score: 3 stars = 100, 2 stars = 70, 1 star = 40.
+    const score = stars >= 3 ? 100 : stars === 2 ? 70 : 40;
+    // Keep the best result only: an existing completed record with an equal or
+    // higher score stops the save, otherwise the upsert improves the score.
+    const existing = records.find((r) => r.kind === "sim" && r.key === `sim:${levelId}`);
+    if (existing && existing.completed && existing.score !== null && existing.score >= score) {
+      return;
+    }
     save.mutate(
-      { key: `sim:${levelId}`, kind: "sim", moduleSlug: "lab", score: 100, completed: true },
+      { key: `sim:${levelId}`, kind: "sim", moduleSlug: "lab", score, completed: true },
       {
         onSuccess: () => {
           toast({
             title: "Xuất sắc!",
-            description: "Robot đã tới đích an toàn. Tiến độ cấp độ này đã được lưu.",
+            description:
+              stars >= 3
+                ? "Robot tới đích và thu thập đủ vật phẩm với số lệnh tối ưu. 3 sao đã được lưu."
+                : `Robot hoàn thành nhiệm vụ với ${stars} sao. Tiến độ đã được lưu.`,
           });
         },
         onError: (e) => {
@@ -58,6 +71,8 @@ export function LabView({ content, records }: LabViewProps) {
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             Đây chính là tinh thần robotics thực tế: robot không hiểu ý bạn - nó chỉ chạy đúng chuỗi lệnh bạn
             lập trình. Hãy đưa robot tới cờ đích mà không đâm vào vật cản.
+            {hasPickupLevels &&
+              " Với các màn có vật phẩm, hãy thu thập đủ vật phẩm trên đường đi trước khi tới đích."}
           </p>
         </div>
         <Card className="py-3">

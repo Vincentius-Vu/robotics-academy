@@ -30,7 +30,7 @@ const HOW_IT_WORKS = [
   {
     step: "3",
     title: "Lập trình robot thật",
-    text: "Điều khiển robot ảo trong phòng lab: xếp chuỗi lệnh để robot tới đích, né vật cản.",
+    text: "Điều khiển robot ảo trong phòng lab: xếp chuỗi lệnh để robot tới đích, né vật cản và thu thập đủ vật phẩm.",
   },
 ] as const;
 

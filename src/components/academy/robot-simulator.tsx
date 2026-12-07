@@ -6,11 +6,13 @@ import {
   ArrowUp,
   Bot,
   Check,
+  Gem,
   Info,
   Play,
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Star,
   Target,
   Trash2,
   TriangleAlert,
@@ -49,7 +51,7 @@ export type SimResult = "success" | "crash" | "incomplete";
 export interface RobotSimulatorProps {
   levels: SimLevelData[];
   completedLevelIds: string[];
-  onLevelComplete: (levelId: string) => void;
+  onLevelComplete: (levelId: string, stars: number) => void;
 }
 
 /** Delay between two executed commands, in milliseconds. */
@@ -106,6 +108,42 @@ function isOutOfBounds(level: SimLevelData, x: number, y: number): boolean {
   return x < 0 || y < 0 || x >= level.gridSize || y >= level.gridSize;
 }
 
+/** "x-y" keys of the level's valid pickup cells (walls, goal and start excluded defensively). */
+function levelPickupKeys(level: SimLevelData): Set<string> {
+  const keys = new Set<string>();
+  for (const p of level.pickups ?? []) {
+    const onGoal = level.goalCell.x === p.x && level.goalCell.y === p.y;
+    const onStart = level.start.x === p.x && level.start.y === p.y;
+    if (cellIsWall(level, p.x, p.y) || onGoal || onStart) continue;
+    keys.add(`${p.x}-${p.y}`);
+  }
+  return keys;
+}
+
+/** True when every required pickup is collected; vacuously true for levels without pickups. */
+function allPickupsCollected(required: Set<string>, collected: Set<string>): boolean {
+  if (required.size === 0) return true;
+  for (const key of required) {
+    if (!collected.has(key)) return false;
+  }
+  return true;
+}
+
+/** Stars for a successful run: 3 at or under par, 2 within par + 2, otherwise 1. */
+function computeStars(level: SimLevelData, commandCount: number): 1 | 2 | 3 {
+  const par = level.parSteps ?? commandCount;
+  if (commandCount <= par) return 3;
+  if (commandCount <= par + 2) return 2;
+  return 1;
+}
+
+/** Vietnamese feedback line matching the earned star count. */
+function starMessage(stars: 1 | 2 | 3): string {
+  if (stars === 3) return "Hoàn hảo! Bạn dùng đúng số lệnh tối ưu.";
+  if (stars === 2) return "Rất tốt! Chỉ dùng thêm tối đa 2 lệnh so với tối ưu.";
+  return "Hoàn thành! Hãy thử tối ưu số lệnh nhé.";
+}
+
 /* ------------------------------------------------------------------ */
 /* Component                                                           */
 /* ------------------------------------------------------------------ */
@@ -123,8 +161,10 @@ export function RobotSimulator({
   const [robot, setRobot] = useState<RobotState>(() =>
     levels[0] ? { ...levels[0].start } : { x: 0, y: 0, dir: "north" }
   );
+  const [collected, setCollected] = useState<Set<string>>(() => new Set());
 
   const robotRef = useRef<RobotState>(robot);
+  const collectedRef = useRef<Set<string>>(collected);
   const levelRef = useRef<SimLevelData | undefined>(levels[0]);
   const onCompleteRef = useRef(onLevelComplete);
 
@@ -137,7 +177,8 @@ export function RobotSimulator({
 
   const cells = useMemo(() => {
     if (!currentLevel) return [];
-    const list: { x: number; y: number; wall: boolean; goal: boolean; start: boolean }[] = [];
+    const pickups = levelPickupKeys(currentLevel);
+    const list: { x: number; y: number; wall: boolean; goal: boolean; start: boolean; pickup: boolean }[] = [];
     for (let y = 0; y < currentLevel.gridSize; y += 1) {
       for (let x = 0; x < currentLevel.gridSize; x += 1) {
         list.push({
@@ -146,11 +187,25 @@ export function RobotSimulator({
           wall: cellIsWall(currentLevel, x, y),
           goal: currentLevel.goalCell.x === x && currentLevel.goalCell.y === y,
           start: currentLevel.start.x === x && currentLevel.start.y === y,
+          pickup: pickups.has(`${x}-${y}`),
         });
       }
     }
     return list;
   }, [currentLevel]);
+
+  const pickupKeys = useMemo(
+    () => (currentLevel ? levelPickupKeys(currentLevel) : new Set<string>()),
+    [currentLevel]
+  );
+
+  const remainingPickups = useMemo(() => {
+    let count = 0;
+    pickupKeys.forEach((key) => {
+      if (!collected.has(key)) count += 1;
+    });
+    return count;
+  }, [pickupKeys, collected]);
 
   // Keep refs in sync so the execution timer never reads stale data.
   useEffect(() => {
@@ -178,14 +233,20 @@ export function RobotSimulator({
         return;
       }
 
+      const requiredPickups = levelPickupKeys(lvl);
       const cmd = commands[execIndex] as SimCommand | undefined;
 
-      // Queue exhausted: success if the robot stands on the goal, else incomplete.
+      // Queue exhausted: success only when the robot stands on the goal AND
+      // every required pickup has been collected, else incomplete.
       if (!cmd) {
         const goal = lvl.goalCell;
-        if (robotRef.current.x === goal.x && robotRef.current.y === goal.y) {
+        if (
+          robotRef.current.x === goal.x &&
+          robotRef.current.y === goal.y &&
+          allPickupsCollected(requiredPickups, collectedRef.current)
+        ) {
           setResult("success");
-          onCompleteRef.current(lvl.id);
+          onCompleteRef.current(lvl.id, computeStars(lvl, commands.length));
         } else {
           setResult("incomplete");
         }
@@ -208,11 +269,31 @@ export function RobotSimulator({
       robotRef.current = next;
       setRobot(next);
 
-      // Reaching the goal mid-queue stops the run immediately with success.
+      // A forward step onto a pickup cell collects it; the ref-backed set keeps
+      // the timer fresh while the React state re-renders the grid.
+      const landedKey = `${next.x}-${next.y}`;
+      if (
+        cmd === "forward" &&
+        requiredPickups.has(landedKey) &&
+        !collectedRef.current.has(landedKey)
+      ) {
+        const nextCollected = new Set(collectedRef.current);
+        nextCollected.add(landedKey);
+        collectedRef.current = nextCollected;
+        setCollected(nextCollected);
+      }
+
+      // Reaching the goal mid-queue stops the run with success only when all
+      // pickups are collected too; with pickups still pending the queue keeps
+      // executing so the robot can collect them.
       const goal = lvl.goalCell;
-      if (next.x === goal.x && next.y === goal.y) {
+      if (
+        next.x === goal.x &&
+        next.y === goal.y &&
+        allPickupsCollected(requiredPickups, collectedRef.current)
+      ) {
         setResult("success");
-        onCompleteRef.current(lvl.id);
+        onCompleteRef.current(lvl.id, computeStars(lvl, commands.length));
         setIsRunning(false);
         return;
       }
@@ -255,6 +336,10 @@ export function RobotSimulator({
     const startState: RobotState = { ...lvl.start };
     robotRef.current = startState;
     setRobot(startState);
+    // Pickups are collected afresh on every run.
+    const nextCollected = new Set<string>();
+    collectedRef.current = nextCollected;
+    setCollected(nextCollected);
     setResult(null);
     setExecIndex(0);
     setIsRunning(true);
@@ -269,6 +354,9 @@ export function RobotSimulator({
     const startState: RobotState = { ...lvl.start };
     robotRef.current = startState;
     setRobot(startState);
+    const nextCollected = new Set<string>();
+    collectedRef.current = nextCollected;
+    setCollected(nextCollected);
     setResult(null);
   }, []);
 
@@ -281,6 +369,9 @@ export function RobotSimulator({
     const startState: RobotState = { ...lv.start };
     robotRef.current = startState;
     setRobot(startState);
+    const nextCollected = new Set<string>();
+    collectedRef.current = nextCollected;
+    setCollected(nextCollected);
   }, []);
 
   /* ------------------------- early exit ------------------------ */
@@ -297,6 +388,18 @@ export function RobotSimulator({
   const paletteDisabled = isRunning || commands.length >= level.maxCommands;
   const queueEmpty = commands.length === 0;
   const runningLabel = `Đang chạy lệnh ${Math.min(execIndex + 1, Math.max(commands.length, 1))}/${commands.length}...`;
+  const totalPickups = pickupKeys.size;
+  const robotOnGoal = robot.x === level.goalCell.x && robot.y === level.goalCell.y;
+  const incompleteMissingPickups =
+    result === "incomplete" && robotOnGoal && remainingPickups > 0;
+  const gridLabel = `Bảng mô phỏng ${level.gridSize}x${level.gridSize}. Robot ở cột ${robot.x + 1}, hàng ${robot.y + 1}, hướng ${DIR_LABEL[robot.dir]}. Đích ở cột ${level.goalCell.x + 1}, hàng ${level.goalCell.y + 1}.${
+    totalPickups > 0
+      ? remainingPickups > 0
+        ? ` Còn ${remainingPickups} vật phẩm chưa thu thập.`
+        : " Đã thu thập đủ vật phẩm."
+      : ""
+  }`;
+  const earnedStars = result === "success" ? computeStars(level, commands.length) : null;
 
   /* ------------------------- rendering ------------------------- */
 
@@ -365,7 +468,7 @@ export function RobotSimulator({
           <div className="mx-auto w-full max-w-md rounded-xl border bg-background p-3 shadow-sm">
             <div
               role="img"
-              aria-label={`Bảng mô phỏng ${level.gridSize}x${level.gridSize}. Robot ở cột ${robot.x + 1}, hàng ${robot.y + 1}, hướng ${DIR_LABEL[robot.dir]}. Đích ở cột ${level.goalCell.x + 1}, hàng ${level.goalCell.y + 1}.`}
+              aria-label={gridLabel}
               className="relative"
             >
               <div
@@ -389,6 +492,12 @@ export function RobotSimulator({
                       {!cell.wall && cell.goal && (
                         <Target
                           className="h-[55%] w-[55%] text-emerald-600 dark:text-emerald-400"
+                          aria-hidden="true"
+                        />
+                      )}
+                      {!cell.wall && cell.pickup && !collected.has(`${cell.x}-${cell.y}`) && (
+                        <Gem
+                          className="h-[55%] w-[55%] text-amber-500 dark:text-amber-400"
                           aria-hidden="true"
                         />
                       )}
@@ -417,7 +526,9 @@ export function RobotSimulator({
               </div>
             </div>
             <p className="mt-3 text-center text-xs text-muted-foreground">
-              Mũi tên trên robot cho biết hướng robot đang quay. Ô có vòng tròn là đích, ô nền đậm là vật cản.
+              {totalPickups > 0
+                ? "Mũi tên trên robot cho biết hướng robot đang quay. Ô có cờ là đích, ô nền đậm là vật cản, ô có viên ngọc là vật phẩm cần thu thập."
+                : "Mũi tên trên robot cho biết hướng robot đang quay. Ô có vòng tròn là đích, ô nền đậm là vật cản."}
             </p>
           </div>
         </div>
@@ -547,12 +658,41 @@ export function RobotSimulator({
                 <Alert className="border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 [&>svg]:text-amber-500">
                   <Trophy aria-hidden="true" />
                   <AlertTitle>Thành công!</AlertTitle>
-                  <AlertDescription className="text-emerald-800/90 dark:text-emerald-300/90">
-                    Robot đã tới đích an toàn. Bạn đã giải xong màn này.
-                    <Badge className="border-transparent bg-emerald-600 text-white">
-                      <Check aria-hidden="true" />
-                      Hoàn thành
-                    </Badge>
+                  <AlertDescription className="flex flex-col gap-2 text-emerald-800/90 dark:text-emerald-300/90">
+                    <span>
+                      {totalPickups > 0
+                        ? `Robot đã tới đích và thu thập đủ ${collected.size}/${totalPickups} vật phẩm.`
+                        : "Robot đã tới đích an toàn. Bạn đã giải xong màn này."}
+                    </span>
+                    {earnedStars !== null && (
+                      <div className="flex flex-col gap-1">
+                        <div
+                          className="flex items-center gap-1"
+                          role="img"
+                          aria-label={`Xếp hạng ${earnedStars} trên 3 sao`}
+                        >
+                          {[1, 2, 3].map((slot) => (
+                            <Star
+                              key={slot}
+                              aria-hidden="true"
+                              className={cn(
+                                "size-4",
+                                slot <= earnedStars
+                                  ? "fill-current text-amber-500"
+                                  : "text-muted-foreground"
+                              )}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-xs">{starMessage(earnedStars)}</p>
+                      </div>
+                    )}
+                    <span>
+                      <Badge className="border-transparent bg-emerald-600 text-white">
+                        <Check aria-hidden="true" />
+                        Hoàn thành
+                      </Badge>
+                    </span>
                   </AlertDescription>
                 </Alert>
               )}
@@ -567,7 +707,18 @@ export function RobotSimulator({
                 </Alert>
               )}
 
-              {!isRunning && result === "incomplete" && (
+              {!isRunning && incompleteMissingPickups && (
+                <Alert>
+                  <Info aria-hidden="true" />
+                  <AlertTitle>Chưa thu thập đủ vật phẩm</AlertTitle>
+                  <AlertDescription>
+                    Robot đã tới đích nhưng còn {remainingPickups} vật phẩm chưa thu thập. Hãy thêm
+                    lệnh đi qua các ô vật phẩm rồi chạy lại.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {!isRunning && result === "incomplete" && !incompleteMissingPickups && (
                 <Alert>
                   <Info aria-hidden="true" />
                   <AlertTitle>Chưa tới đích</AlertTitle>
