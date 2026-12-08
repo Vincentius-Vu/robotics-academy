@@ -65,7 +65,7 @@ model Progress {
   id         String   @id @default(cuid())
   learnerId  String   @default("guest")
   key        String // e.g. "lesson:l-robot-la-gi-1", "quiz:cam-bien", "sim:level-1"
-  kind       String // "lesson" | "quiz" | "sim"
+  kind       String // "lesson" | "quiz" | "sim" | "predict" (score: 100 đúng / 50 hợp-lý-chưa-đúng / 0 sai)
   moduleSlug String
   score      Int?
   completed  Boolean  @default(false)
